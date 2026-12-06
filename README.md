@@ -29,4 +29,10 @@ npm start
 - `POST /api/content` — doğrulanmış içerik oluşturma temeli
 - `POST /api/uploads/presign` — R2'ye doğrudan yükleme için 5 dakikalık imzalı URL
 
-Yönetim ekranı mevcut proje kuralı gereği hâlâ oturumluk demo verisi kullanır. API uçları gerçek MongoDB/R2 bağlantısı için hazırdır; kimlik doğrulama eklenmeden yönetim ekranına bağlanmamalıdır.
+Site içeriği editörleri oturumluk demo verisi kullanır. İşletme operasyonları ise aşağıdaki güvenli ve kalıcı modülde ayrı tutulur.
+
+## İşletme operasyonları
+
+`/admin` içindeki İşler alanı gerçek MongoDB verisi kullanır. İş kayıtları, tarih-saat çakışma kontrolü, hizmet kalemleri, tahsilat hareketleri, özel R2 belge yüklemeleri ve sürümlü sözleşme PDF üretimi yönetici oturumuyla korunur. Site içerik editörleri ayrı olarak oturumluk demo davranışını sürdürür.
+
+Yönetici erişimi için `.env.local` dosyasına `ADMIN_PASSWORD` ve en az 32 karakterlik rastgele `ADMIN_SESSION_SECRET` değerleri eklenmelidir. Yönetici parolası için zorunlu bir minimum uzunluk yoktur. Gerçek değerleri kaynak koduna veya repoya eklemeyin.
