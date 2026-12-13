@@ -1,10 +1,313 @@
-'use client';
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CalendarDays, ChevronLeft, ChevronRight, Eye } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { requestStatuses, type RequestStatus } from "@/data/mock";
+import { AdminModal, AdminSearch } from "./shared";
 
-import { useState } from 'react';
-import { Eye, ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { useDemo } from '@/data/demo-context';
-import { requestStatuses, type DemoRequest } from '@/data/mock';
-import { AdminModal, AdminSearch, DemoBadge } from './shared';
-export function RequestsTable({compact=false}:{compact?:boolean}){const {requestItems,setRequestItems}=useDemo();const [search,setSearch]=useState('');const [status,setStatus]=useState('Tümü');const [selected,setSelected]=useState<DemoRequest|null>(null);const items=requestItems.filter(x=>x.name.toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr'))&&(status==='Tümü'||x.status===status));return <>{!compact&&<div className="admin-toolbar"><AdminSearch value={search} onChange={setSearch}/><select className="admin-input max-w-44" aria-label="Talep durum filtresi" value={status} onChange={e=>setStatus(e.target.value)}><option>Tümü</option>{requestStatuses.map(s=><option key={s}>{s}</option>)}</select></div>}<div className="table-scroll"><table className="admin-table"><thead><tr><th>MÜŞTERİ</th><th>ORGANİZASYON</th><th>TARİH</th><th>DAVETLİ</th><th>DURUM</th><th>İŞLEM</th></tr></thead><tbody>{items.map(item=><tr key={item.id}><td><p className="font-medium">{item.name}</p><span className="text-[9px] text-muted-foreground">{item.id} · Demo</span></td><td>{item.type}</td><td>{new Date(`${item.date}T12:00:00`).toLocaleDateString('tr-TR')}</td><td>{item.guests}</td><td><select className="status-select" aria-label={`${item.name} talep durumu`} value={item.status} onChange={e=>{const status=requestStatuses.find(s=>s===e.target.value);if(status)setRequestItems(requestItems.map(x=>x.id===item.id?{...x,status}:x))}}>{requestStatuses.map(s=><option key={s}>{s}</option>)}</select></td><td><Button variant="ghost" size="icon" aria-label={`${item.name} talep detayları`} title="Detayları gör" onClick={()=>setSelected(item)}><Eye/></Button></td></tr>)}</tbody></table></div>{items.length===0&&<div className="empty-state">Aramanıza uygun talep bulunamadı.</div>}<AdminModal open={selected!==null} onClose={()=>setSelected(null)} title="Teklif Talebi Detayı">{selected&&<><DemoBadge/><h3 className="text-3xl mt-5 mb-6">{selected.name}</h3><div className="grid grid-cols-2 gap-6 text-xs"><div><p className="text-muted-foreground">Organizasyon</p>{selected.type}</div><div><p className="text-muted-foreground">Tarih</p>{selected.date}</div><div><p className="text-muted-foreground">Davetli</p>{selected.guests}</div><div><p className="text-muted-foreground">Durum</p>{requestItems.find(x=>x.id===selected.id)?.status}</div></div><p className="mt-7 text-sm text-muted-foreground">{selected.note}</p><div className="form-notice mt-7">Bu talep örnek veridir. Gerçek müşteri bilgisi veya rezervasyon değildir.</div></>}</AdminModal></>}
-export function AdminCalendar(){const {requestItems}=useDemo();const [month,setMonth]=useState(new Date(2026,10,1));const [selected,setSelected]=useState('2026-11-21');const [closed,setClosed]=useState<string[]>(['2026-11-23']);const first=(month.getDay()+6)%7;const count=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();const dateKey=(day:number)=>`${month.getFullYear()}-${String(month.getMonth()+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;const events=requestItems.filter(x=>x.date===selected);const change=(diff:number)=>setMonth(new Date(month.getFullYear(),month.getMonth()+diff,1));return <><div className="admin-toolbar"><div className="flex gap-4 items-center"><CalendarDays className="size-5 text-forest"/><h2 className="text-lg font-sans font-medium">{month.toLocaleDateString('tr-TR',{month:'long',year:'numeric'})}</h2></div><div className="flex gap-2"><Button variant="outline" size="icon" onClick={()=>change(-1)} aria-label="Önceki ay"><ChevronLeft/></Button><Button variant="outline" size="icon" onClick={()=>change(1)} aria-label="Sonraki ay"><ChevronRight/></Button></div></div><div className="grid grid-cols-7 mb-2 text-[10px] text-center text-muted-foreground">{['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(d=><span key={d}>{d}</span>)}</div><div className="calendar-grid">{Array.from({length:first},(_,i)=><div className="calendar-day bg-muted" key={`empty-${i}`}/>)}{Array.from({length:count},(_,i)=>{const day=i+1,key=dateKey(day),event=requestItems.find(x=>x.date===key);return <Button key={key} variant="ghost" className={`calendar-day ${selected===key?'selected':''}`} onClick={()=>setSelected(key)} aria-label={`${key} gününü seç`}><span>{day}</span>{event&&<span className="event">{event.type} · {event.status==='Onaylandı'?'Demo rezervasyon':'Ön talep'}</span>}{closed.includes(key)&&<span className="event">Kapalı</span>}</Button>})}</div><div className="admin-panel"><div className="flex justify-between gap-4"><h2>{selected} · Gün Detayı</h2><DemoBadge/></div>{events.length?events.map(event=><div key={event.id} className="border-t border-border pt-4 mt-4 text-xs"><p className="font-medium">{event.name} · {event.type}</p><p className="text-muted-foreground mt-2">{event.guests} davetli · {event.status}</p></div>):<p className="text-xs text-muted-foreground mt-5">{closed.includes(selected)?'Bu tarih demo takvimde kapalı.':'Bu tarihte demo organizasyon bulunmuyor.'}</p>}<Button variant="outline" className="mt-5" onClick={()=>setClosed(closed.includes(selected)?closed.filter(x=>x!==selected):[...closed,selected])}>{closed.includes(selected)?'Tarihi Aç':'Tarihi Kapat'} · Demo</Button></div></>}
+type CustomerRequest = {
+  id: string;
+  reference: string;
+  name: string;
+  phone: string;
+  email: string;
+  type: string;
+  date: string;
+  alternative: string;
+  guests: number;
+  status: RequestStatus;
+  note: string;
+  source: "offer-form" | "contact-form";
+  concept: string;
+  decoration: string;
+  music: string;
+  extras: string[];
+  createdAt: string;
+};
+
+function useRequests() {
+  const [items, setItems] = useState<CustomerRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/requests", { cache: "no-store" });
+      if (!response.ok) throw new Error();
+      setItems(await response.json());
+    } catch {
+      toast.error("Teklif talepleri yüklenemedi.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const changeStatus = async (id: string, status: RequestStatus) => {
+    const response = await fetch("/api/requests", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status }),
+    });
+    if (!response.ok) {
+      toast.error("Talep durumu güncellenemedi.");
+      return;
+    }
+    const updated = (await response.json()) as CustomerRequest;
+    setItems((current) =>
+      current.map((item) => (item.id === id ? updated : item)),
+    );
+    toast.success("Talep durumu güncellendi.");
+  };
+  return { items, loading, changeStatus };
+}
+
+export function RequestsTable() {
+  const { items, loading, changeStatus } = useRequests();
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("Tümü");
+  const [selected, setSelected] = useState<CustomerRequest | null>(null);
+  const filtered = items.filter(
+    (item) =>
+      `${item.name} ${item.phone} ${item.reference}`
+        .toLocaleLowerCase("tr")
+        .includes(search.toLocaleLowerCase("tr")) &&
+      (status === "Tümü" || item.status === status),
+  );
+  return (
+    <>
+      <div className="admin-toolbar">
+        <AdminSearch value={search} onChange={setSearch} />
+        <select
+          className="admin-input max-w-44"
+          value={status}
+          onChange={(event) => setStatus(event.target.value)}
+          aria-label="Talep durum filtresi"
+        >
+          <option>Tümü</option>
+          {requestStatuses.map((value) => (
+            <option key={value}>{value}</option>
+          ))}
+        </select>
+      </div>
+      {loading ? (
+        <div className="empty-state">Talepler yükleniyor…</div>
+      ) : (
+        <div className="table-scroll">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>MÜŞTERİ</th>
+                <th>ORGANİZASYON</th>
+                <th>TARİH</th>
+                <th>DAVETLİ</th>
+                <th>DURUM</th>
+                <th>İŞLEM</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    <p className="font-medium">{item.name}</p>
+                    <span className="text-[9px] text-muted-foreground">
+                      {item.reference} ·{" "}
+                      {item.source === "offer-form" ? "Teklif" : "İletişim"}
+                    </span>
+                  </td>
+                  <td>{item.type}</td>
+                  <td>
+                    {new Date(`${item.date}T12:00:00`).toLocaleDateString(
+                      "tr-TR",
+                    )}
+                  </td>
+                  <td>{item.guests}</td>
+                  <td>
+                    <select
+                      className="status-select"
+                      value={item.status}
+                      onChange={(event) =>
+                        void changeStatus(
+                          item.id,
+                          event.target.value as RequestStatus,
+                        )
+                      }
+                    >
+                      {requestStatuses.map((value) => (
+                        <option key={value}>{value}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setSelected(item)}
+                      aria-label={`${item.name} talep detayları`}
+                    >
+                      <Eye />
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {!loading && filtered.length === 0 && (
+        <div className="empty-state">Aramanıza uygun talep bulunamadı.</div>
+      )}
+      <AdminModal
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        title="Teklif Talebi Detayı"
+      >
+        {selected && (
+          <>
+            <h3 className="text-3xl mb-6">{selected.name}</h3>
+            <div className="grid grid-cols-2 gap-6 text-xs">
+              <div>
+                <p className="text-muted-foreground">Telefon</p>
+                {selected.phone}
+              </div>
+              <div>
+                <p className="text-muted-foreground">E-posta</p>
+                {selected.email}
+              </div>
+              <div>
+                <p className="text-muted-foreground">Organizasyon</p>
+                {selected.type}
+              </div>
+              <div>
+                <p className="text-muted-foreground">Tarih</p>
+                {selected.date}
+              </div>
+              <div>
+                <p className="text-muted-foreground">Davetli</p>
+                {selected.guests}
+              </div>
+              <div>
+                <p className="text-muted-foreground">Durum</p>
+                {selected.status}
+              </div>
+            </div>
+            {selected.note && (
+              <p className="mt-7 text-sm text-muted-foreground">
+                {selected.note}
+              </p>
+            )}
+          </>
+        )}
+      </AdminModal>
+    </>
+  );
+}
+
+export function AdminCalendar() {
+  const { items, loading } = useRequests();
+  const [month, setMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const [selected, setSelected] = useState(() =>
+    new Intl.DateTimeFormat("en-CA").format(new Date()),
+  );
+  const first = (month.getDay() + 6) % 7,
+    count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const dateKey = (day: number) =>
+    `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  const events = useMemo(
+    () => items.filter((item) => item.date === selected),
+    [items, selected],
+  );
+  const change = (diff: number) =>
+    setMonth(new Date(month.getFullYear(), month.getMonth() + diff, 1));
+  if (loading) return <div className="empty-state">Takvim yükleniyor…</div>;
+  const weekdays = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+  return (
+    <>
+      <div className="admin-toolbar">
+        <div className="flex gap-4 items-center">
+          <CalendarDays className="size-5 text-forest" />
+          <h2 className="text-lg font-sans font-medium">
+            {month.toLocaleDateString("tr-TR", {
+              month: "long",
+              year: "numeric",
+            })}
+          </h2>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => change(-1)}
+            aria-label="Önceki ay"
+          >
+            <ChevronLeft />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => change(1)}
+            aria-label="Sonraki ay"
+          >
+            <ChevronRight />
+          </Button>
+        </div>
+      </div>
+      <div className="grid grid-cols-7 mb-2 text-[10px] text-center text-muted-foreground">
+        {weekdays.map((day) => (
+          <span key={day}>{day}</span>
+        ))}
+      </div>
+      <div className="calendar-grid">
+        {Array.from({ length: first }, (_, index) => (
+          <div className="calendar-day bg-muted" key={`empty-${index}`} />
+        ))}
+        {Array.from({ length: count }, (_, index) => {
+          const day = index + 1,
+            key = dateKey(day),
+            event = items.find((item) => item.date === key);
+          return (
+            <Button
+              key={key}
+              variant="ghost"
+              className={`calendar-day ${selected === key ? "selected" : ""}`}
+              onClick={() => setSelected(key)}
+            >
+              <span>{day}</span>
+              {event && (
+                <span className="event">
+                  {event.type} · {event.status}
+                </span>
+              )}
+            </Button>
+          );
+        })}
+      </div>
+      <div className="admin-panel">
+        <h2>{selected} · Gün Detayı</h2>
+        {events.length ? (
+          events.map((event) => (
+            <div
+              key={event.id}
+              className="border-t border-border pt-4 mt-4 text-xs"
+            >
+              <p className="font-medium">
+                {event.name} · {event.type}
+              </p>
+              <p className="text-muted-foreground mt-2">
+                {event.guests} davetli · {event.status}
+              </p>
+            </div>
+          ))
+        ) : (
+          <p className="text-xs text-muted-foreground mt-5">
+            Bu tarihte talep bulunmuyor.
+          </p>
+        )}
+      </div>
+    </>
+  );
+}

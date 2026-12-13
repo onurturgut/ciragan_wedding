@@ -65,7 +65,18 @@ export function Admin() {
   const [createJobRequested, setCreateJobRequested] = useState(false);
   const [notifications, setNotifications] = useState(false);
   const current = tabs.find((x) => x.key === tab);
-  const { settings, requestItems } = useDemo();
+  const { settings } = useDemo();
+  const [newRequestCount, setNewRequestCount] = useState(0);
+  useEffect(() => {
+    void fetch("/api/requests", { cache: "no-store" })
+      .then(async (response) => (response.ok ? response.json() : []))
+      .then((items: Array<{ status: string }>) =>
+        setNewRequestCount(
+          items.filter((item) => item.status === "Yeni").length,
+        ),
+      )
+      .catch(() => undefined);
+  }, [tab]);
   const logout = async () => {
     await fetch("/api/admin/session", { method: "DELETE" });
     router.replace("/admin/login");
@@ -94,7 +105,7 @@ export function Admin() {
               {label}
               {key === "crm" && (
                 <span className="ml-auto text-[9px] text-accent">
-                  {requestItems.filter((x) => x.status === "Yeni").length}
+                  {newRequestCount}
                 </span>
               )}
             </Button>
@@ -123,7 +134,7 @@ export function Admin() {
             <span className="text-foreground">{current?.label}</span>
           </p>
           <div className="flex items-center gap-4">
-            {!(["dashboard", "jobs", "services"] as Tab[]).includes(tab) && (
+            {(["home", "gallery", "org", "blog"] as Tab[]).includes(tab) && (
               <DemoBadge />
             )}
             <Button
@@ -153,7 +164,11 @@ export function Admin() {
                   ? "Gerçek organizasyon, tahsilat, belge ve sözleşme yönetimi."
                   : tab === "dashboard"
                     ? "İşlerinizi, tahsilatlarınızı ve hizmet kataloğunuzu tek ekrandan takip edin."
-                    : "Bu içerik alanındaki değişiklikler yalnızca demo oturumunda geçerlidir."}
+                    : (["home", "gallery", "org", "blog"] as Tab[]).includes(
+                          tab,
+                        )
+                      ? "Bu içerik alanındaki değişiklikler yalnızca demo oturumunda geçerlidir."
+                      : "Gerçek işletme verilerini güvenli ve kalıcı olarak yönetin."}
               </p>
             </div>
           </div>
@@ -194,7 +209,7 @@ export function Admin() {
             </div>
           )}
           {tab === "settings" && <SettingsManager />}
-          {!(["dashboard", "jobs", "services"] as Tab[]).includes(tab) && (
+          {(["home", "gallery", "org", "blog"] as Tab[]).includes(tab) && (
             <p className="mt-8 text-[10px] text-muted-foreground">
               DEMO İÇERİK MODU · Site içerik verileri yalnızca bu oturumda
               değişir.
@@ -208,8 +223,7 @@ export function Admin() {
         title="Bildirimler"
       >
         <p className="text-sm text-muted-foreground">
-          {requestItems.filter((x) => x.status === "Yeni").length} yeni örnek
-          teklif talebi bulunuyor.
+          {newRequestCount} yeni teklif talebi bulunuyor.
         </p>
         <Button
           className="mt-6"
@@ -411,7 +425,10 @@ function Dashboard({
               Sözleşme toplamı ve tahsilatların aylık karşılaştırması
             </p>
           </div>
-          <div className="h-60 w-full" aria-label="Aylık finansal durum grafiği">
+          <div
+            className="h-60 w-full"
+            aria-label="Aylık finansal durum grafiği"
+          >
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={monthlyData}
@@ -435,9 +452,7 @@ function Dashboard({
                   }
                   tick={{ fontSize: 9, fill: "var(--muted-foreground)" }}
                 />
-                <Tooltip
-                  formatter={(value) => money(Number(value ?? 0))}
-                />
+                <Tooltip formatter={(value) => money(Number(value ?? 0))} />
                 <Area
                   type="monotone"
                   dataKey="total"
