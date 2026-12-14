@@ -28,7 +28,7 @@ export async function POST(
   try {
     await r2Client().send(
       new PutObjectCommand({
-        Bucket: serverEnv().R2_BUCKET,
+        Bucket: serverEnv().R2_PRIVATE_BUCKET,
         Key: key,
         Body: buffer,
         ContentType: "application/pdf",
@@ -44,10 +44,7 @@ export async function POST(
     });
     archived = true;
   } catch (error) {
-    console.error(
-      "Sözleşme oluşturuldu ancak R2 arşivine yüklenemedi.",
-      error,
-    );
+    console.error("Sözleşme oluşturuldu ancak R2 arşivine yüklenemedi.", error);
   }
   return new NextResponse(new Uint8Array(buffer), {
     status: 201,

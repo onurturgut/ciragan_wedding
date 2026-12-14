@@ -15,7 +15,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Geçersiz belge." }, { status: 400 });
   const url = await getSignedUrl(
     r2Client(),
-    new GetObjectCommand({ Bucket: serverEnv().R2_BUCKET, Key: key }),
+    new GetObjectCommand({ Bucket: serverEnv().R2_PRIVATE_BUCKET, Key: key }),
     { expiresIn: 60 },
   );
   return NextResponse.json({ url });

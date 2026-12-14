@@ -35,7 +35,7 @@ export async function POST(request: Request) {
       .replace(/[^a-z0-9]/g, "") || "jpg";
   const key = `uploads/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${extension}`;
   const command = new PutObjectCommand({
-    Bucket: env.R2_BUCKET,
+    Bucket: env.R2_PUBLIC_BUCKET,
     Key: key,
     ContentType: parsed.data.contentType,
     ContentLength: parsed.data.size,
