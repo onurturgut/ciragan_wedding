@@ -26,10 +26,48 @@ import {
   LocalImage,
   DemoBadge,
 } from "./shared";
-const saved = () =>
-  toast.success(
-    "Değişiklikler bu demo oturumunda güncellendi. Kalıcı kayıt yapılmadı.",
-  );
+const storedId = (id: string) => /^[a-f\d]{24}$/i.test(id);
+
+async function saveContent(
+  item: GalleryItem | ContentItem,
+  type: "gallery" | "organization" | "post",
+  order = 0,
+) {
+  const response = await fetch("/api/content", {
+    method: storedId(item.id) ? "PUT" : "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      ...(storedId(item.id) ? { id: item.id } : {}),
+      type,
+      title: item.title,
+      slug: "slug" in item ? item.slug : undefined,
+      description: "description" in item ? item.description : item.alt || "",
+      image: item.image,
+      category: item.category,
+      published: item.published,
+      content: "content" in item ? item.content : "",
+      services: "services" in item ? item.services : [],
+      date: "date" in item ? item.date : "",
+      alt: "alt" in item ? item.alt : undefined,
+      video: "video" in item ? item.video : undefined,
+      order,
+    }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(payload?.error || "İçerik kaydedilemedi.");
+  return payload;
+}
+
+async function removeContent(id: string) {
+  if (!storedId(id)) return;
+  const response = await fetch(`/api/content?id=${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new Error(payload?.error || "İçerik silinemedi.");
+  }
+}
 export function GalleryManager() {
   const { galleryItems, setGalleryItems } = useDemo();
   const [search, setSearch] = useState("");
@@ -37,22 +75,41 @@ export function GalleryManager() {
   const [editing, setEditing] = useState<GalleryItem | null>(null);
   const [remove, setRemove] = useState<string | null>(null);
   const [error, setError] = useState("");
+  useEffect(() => {
+    void fetch("/api/content?scope=admin", { cache: "no-store" })
+      .then(async (response) => (response.ok ? response.json() : []))
+      .then((items: Array<GalleryItem & { type: string }>) => {
+        const stored = items.filter((item) => item.type === "gallery");
+        if (stored.length) setGalleryItems(stored);
+      });
+  }, [setGalleryItems]);
   const patch = (value: Partial<GalleryItem>) => {
     if (editing) setEditing({ ...editing, ...value });
   };
-  const save = () => {
+  const save = async () => {
     if (!editing) return;
     if (!editing.title.trim() || !editing.image) {
       setError("Başlık ve görsel gereklidir.");
       return;
     }
-    setGalleryItems(
-      galleryItems.some((x) => x.id === editing.id)
-        ? galleryItems.map((x) => (x.id === editing.id ? editing : x))
-        : [...galleryItems, editing],
-    );
-    setEditing(null);
-    saved();
+    try {
+      const saved = (await saveContent(
+        editing,
+        "gallery",
+        galleryItems.findIndex((item) => item.id === editing.id),
+      )) as GalleryItem;
+      setGalleryItems(
+        galleryItems.some((x) => x.id === editing.id)
+          ? galleryItems.map((x) => (x.id === editing.id ? saved : x))
+          : [...galleryItems, saved],
+      );
+      setEditing(null);
+      toast.success("Galeri içeriği kalıcı olarak kaydedildi.");
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error ? saveError.message : "Kaydedilemedi.",
+      );
+    }
   };
   const move = (id: string, direction: number) => {
     const index = galleryItems.findIndex((x) => x.id === id);
@@ -215,9 +272,9 @@ export function GalleryManager() {
               Yayında
             </label>
             {error && <p className="field-error">{error}</p>}
-            <Button onClick={save}>
+            <Button onClick={() => void save()}>
               <Save />
-              Demo Değişiklikleri Uygula
+              Galeriye Kaydet
             </Button>
           </div>
         )}
@@ -228,7 +285,7 @@ export function GalleryManager() {
         title="Fotoğrafı silmek istiyor musunuz?"
       >
         <p className="text-sm text-muted-foreground">
-          Yalnızca bu demo oturumundaki listeden kaldırılır.
+          Bu içerik galeriden kalıcı olarak kaldırılır.
         </p>
         <div className="flex justify-end gap-3 mt-7">
           <Button variant="outline" onClick={() => setRemove(null)}>
@@ -236,11 +293,23 @@ export function GalleryManager() {
           </Button>
           <Button
             variant="destructive"
-            onClick={() => {
-              setGalleryItems(galleryItems.filter((x) => x.id !== remove));
-              setRemove(null);
-              saved();
-            }}
+            onClick={() =>
+              void (async () => {
+                if (!remove) return;
+                try {
+                  await removeContent(remove);
+                  setGalleryItems(galleryItems.filter((x) => x.id !== remove));
+                  setRemove(null);
+                  toast.success("Galeri içeriği silindi.");
+                } catch (removeError) {
+                  toast.error(
+                    removeError instanceof Error
+                      ? removeError.message
+                      : "Silinemedi.",
+                  );
+                }
+              })()
+            }
           >
             Sil
           </Button>
@@ -260,10 +329,19 @@ export function ContentManager({ kind }: { kind: "org" | "blog" }) {
   const [preview, setPreview] = useState(false);
   const [seo, setSeo] = useState({ title: "", description: "" });
   const [error, setError] = useState("");
+  useEffect(() => {
+    void fetch("/api/content?scope=admin", { cache: "no-store" })
+      .then(async (response) => (response.ok ? response.json() : []))
+      .then((all: Array<ContentItem & { type: string }>) => {
+        const type = kind === "org" ? "organization" : "post";
+        const stored = all.filter((item) => item.type === type);
+        if (stored.length) setItems(stored);
+      });
+  }, [kind, setItems]);
   const update = (patch: Partial<ContentItem>) => {
     if (editing) setEditing({ ...editing, ...patch });
   };
-  const save = () => {
+  const save = async () => {
     if (!editing) return;
     if (
       !editing.title.trim() ||
@@ -277,13 +355,24 @@ export function ContentManager({ kind }: { kind: "org" | "blog" }) {
       setError("Bu slug başka bir içerikte kullanılıyor.");
       return;
     }
-    setItems(
-      items.some((x) => x.id === editing.id)
-        ? items.map((x) => (x.id === editing.id ? editing : x))
-        : [...items, editing],
-    );
-    setEditing(null);
-    saved();
+    try {
+      const saved = (await saveContent(
+        editing,
+        kind === "org" ? "organization" : "post",
+        items.findIndex((item) => item.id === editing.id),
+      )) as ContentItem;
+      setItems(
+        items.some((x) => x.id === editing.id)
+          ? items.map((x) => (x.id === editing.id ? saved : x))
+          : [...items, saved],
+      );
+      setEditing(null);
+      toast.success("İçerik kalıcı olarak kaydedildi.");
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error ? saveError.message : "Kaydedilemedi.",
+      );
+    }
   };
   const filtered = items.filter(
     (x) =>
@@ -490,9 +579,9 @@ export function ContentManager({ kind }: { kind: "org" | "blog" }) {
                     <Eye />
                     Önizleme
                   </Button>
-                  <Button onClick={save}>
+                  <Button onClick={() => void save()}>
                     <Save />
-                    Demo Uygula
+                    Yayını Kaydet
                   </Button>
                 </div>
               </div>
@@ -506,7 +595,7 @@ export function ContentManager({ kind }: { kind: "org" | "blog" }) {
         title="İçeriği kaldır"
       >
         <p className="text-sm text-muted-foreground">
-          İçerik yalnızca demo oturumundan kaldırılacak.
+          İçerik siteden kalıcı olarak kaldırılacak.
         </p>
         <div className="flex justify-end gap-3 mt-7">
           <Button variant="outline" onClick={() => setRemove(null)}>
@@ -514,11 +603,23 @@ export function ContentManager({ kind }: { kind: "org" | "blog" }) {
           </Button>
           <Button
             variant="destructive"
-            onClick={() => {
-              setItems(items.filter((x) => x.id !== remove));
-              setRemove(null);
-              saved();
-            }}
+            onClick={() =>
+              void (async () => {
+                if (!remove) return;
+                try {
+                  await removeContent(remove);
+                  setItems(items.filter((x) => x.id !== remove));
+                  setRemove(null);
+                  toast.success("İçerik silindi.");
+                } catch (removeError) {
+                  toast.error(
+                    removeError instanceof Error
+                      ? removeError.message
+                      : "Silinemedi.",
+                  );
+                }
+              })()
+            }
           >
             Sil
           </Button>
@@ -605,7 +706,7 @@ export function HomeManager() {
               onClick={() => {
                 setHome(draft);
                 setFeatureItems(features.split("\n").filter(Boolean));
-                saved();
+                toast.success("Ana sayfa önizlemesi bu oturumda güncellendi.");
               }}
             >
               <Save />

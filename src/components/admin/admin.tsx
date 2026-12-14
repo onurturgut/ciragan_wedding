@@ -134,9 +134,7 @@ export function Admin() {
             <span className="text-foreground">{current?.label}</span>
           </p>
           <div className="flex items-center gap-4">
-            {(["home", "gallery", "org", "blog"] as Tab[]).includes(tab) && (
-              <DemoBadge />
-            )}
+            {tab === "home" && <DemoBadge />}
             <Button
               variant="ghost"
               size="icon"
@@ -164,9 +162,7 @@ export function Admin() {
                   ? "Gerçek organizasyon, tahsilat, belge ve sözleşme yönetimi."
                   : tab === "dashboard"
                     ? "İşlerinizi, tahsilatlarınızı ve hizmet kataloğunuzu tek ekrandan takip edin."
-                    : (["home", "gallery", "org", "blog"] as Tab[]).includes(
-                          tab,
-                        )
+                    : tab === "home"
                       ? "Bu içerik alanındaki değişiklikler yalnızca demo oturumunda geçerlidir."
                       : "Gerçek işletme verilerini güvenli ve kalıcı olarak yönetin."}
               </p>
@@ -209,7 +205,7 @@ export function Admin() {
             </div>
           )}
           {tab === "settings" && <SettingsManager />}
-          {(["home", "gallery", "org", "blog"] as Tab[]).includes(tab) && (
+          {tab === "home" && (
             <p className="mt-8 text-[10px] text-muted-foreground">
               DEMO İÇERİK MODU · Site içerik verileri yalnızca bu oturumda
               değişir.

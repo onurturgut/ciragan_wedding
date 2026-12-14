@@ -30,6 +30,22 @@ function useDemoState() {
         if (response.ok) setSettings(await response.json());
       })
       .catch(() => undefined);
+    void fetch("/api/content", { cache: "no-store" })
+      .then(async (response) => (response.ok ? response.json() : []))
+      .then((items: Array<Record<string, unknown>>) => {
+        const galleryContent = items.filter((item) => item.type === "gallery");
+        const organizationContent = items.filter(
+          (item) => item.type === "organization",
+        );
+        const postContent = items.filter((item) => item.type === "post");
+        if (galleryContent.length)
+          setGalleryItems(galleryContent as unknown as typeof gallery);
+        if (organizationContent.length)
+          setOrgItems(organizationContent as unknown as typeof organizations);
+        if (postContent.length)
+          setBlogItems(postContent as unknown as typeof posts);
+      })
+      .catch(() => undefined);
   }, []);
   return {
     home,
