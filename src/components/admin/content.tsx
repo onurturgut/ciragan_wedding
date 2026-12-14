@@ -96,7 +96,12 @@ export function GalleryManager() {
       const saved = (await saveContent(
         editing,
         "gallery",
-        galleryItems.findIndex((item) => item.id === editing.id),
+        Math.max(
+          0,
+          galleryItems.findIndex((item) => item.id === editing.id) >= 0
+            ? galleryItems.findIndex((item) => item.id === editing.id)
+            : galleryItems.length,
+        ),
       )) as GalleryItem;
       setGalleryItems(
         galleryItems.some((x) => x.id === editing.id)
@@ -359,7 +364,12 @@ export function ContentManager({ kind }: { kind: "org" | "blog" }) {
       const saved = (await saveContent(
         editing,
         kind === "org" ? "organization" : "post",
-        items.findIndex((item) => item.id === editing.id),
+        Math.max(
+          0,
+          items.findIndex((item) => item.id === editing.id) >= 0
+            ? items.findIndex((item) => item.id === editing.id)
+            : items.length,
+        ),
       )) as ContentItem;
       setItems(
         items.some((x) => x.id === editing.id)
