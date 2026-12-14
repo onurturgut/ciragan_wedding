@@ -710,7 +710,7 @@ export function HomeManager() {
               }}
             >
               <Save />
-              Demo Değişiklikleri Uygula
+              Uygula
             </Button>
           </div>
         </div>
