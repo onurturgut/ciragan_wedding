@@ -20,7 +20,10 @@ export function serializeJob(document: Record<string, unknown>): JobRecord {
     _id: undefined,
     payments,
     paidAmount,
-    balance: Number(document.totalAmount) - paidAmount,
+    balance:
+      Math.round(
+        (Number(document.totalAmount) - paidAmount + Number.EPSILON) * 100,
+      ) / 100,
     createdAt: new Date(document.createdAt as string | Date).toISOString(),
     updatedAt: new Date(document.updatedAt as string | Date).toISOString(),
   } as unknown as JobRecord;

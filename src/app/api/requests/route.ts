@@ -45,6 +45,9 @@ function serialize(row: Record<string, unknown>) {
     decoration: String(row.decoration || ""),
     music: String(row.music || ""),
     extras: Array.isArray(row.extras) ? row.extras : [],
+    consentAt: row.consentAt
+      ? new Date(row.consentAt as string | Date).toISOString()
+      : "",
     createdAt: new Date(row.createdAt as string | Date).toISOString(),
   };
 }

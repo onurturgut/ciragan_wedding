@@ -114,7 +114,8 @@ export function getOrganizationFormProfile(
     return {
       participantLabel: "Çift / Organizasyon Sahibi *",
       participantPlaceholder: "Çiftin veya organizasyon sahibinin adı",
-      participantHelp: "Etkinliğin adına düzenleneceği kişi veya kişileri girin.",
+      participantHelp:
+        "Etkinliğin adına düzenleneceği kişi veya kişileri girin.",
       contractLabel: "Katılımcılar",
     };
   if (type.includes("düğün"))
@@ -157,9 +158,10 @@ export const defaultServices = [
 export function paymentTotal(
   payments: Array<{ kind: string; amount: number }>,
 ) {
-  return payments.reduce(
+  const total = payments.reduce(
     (sum, payment) =>
       sum + (payment.kind === "İade" ? -payment.amount : payment.amount),
     0,
   );
+  return Math.round((total + Number.EPSILON) * 100) / 100;
 }

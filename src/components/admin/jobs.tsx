@@ -63,6 +63,26 @@ const money = (value: number) =>
     value,
   );
 
+function parseMoneyInput(value: string) {
+  const clean = value.replace(/\s|\u20ba|TL/gi, "");
+  if (!clean) return Number.NaN;
+  const normalized = clean.includes(",")
+    ? clean.replace(/\./g, "").replace(",", ".")
+    : /^\d{1,3}(\.\d{3})+$/.test(clean)
+      ? clean.replace(/\./g, "")
+      : clean;
+  const amount = Number(normalized);
+  return Number.isFinite(amount)
+    ? Math.round((amount + Number.EPSILON) * 100) / 100
+    : Number.NaN;
+}
+
+const moneyInput = (value: number) =>
+  new Intl.NumberFormat("tr-TR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+
 export function JobsManager({
   createRequested = false,
   onCreateRequestHandled,
@@ -982,8 +1002,22 @@ function PaymentForm({
   const [note, setNote] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    setKind("Kapora");
+    setAmount("");
+    setPaidAt(new Date().toISOString().slice(0, 16));
+    setMethod("Nakit");
+    setNote("");
+    setFile(null);
+  }, [open]);
   async function submit(event: FormEvent) {
     event.preventDefault();
+    const parsedAmount = parseMoneyInput(amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      toast.error("Geçerli bir tutar girin. Örnek: 79.760,24");
+      return;
+    }
     setSaving(true);
     let documentKey = "",
       documentName = "";
@@ -1021,7 +1055,7 @@ function PaymentForm({
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         kind,
-        amount: Number(amount),
+        amount: parsedAmount,
         paidAt: new Date(paidAt).toISOString(),
         method,
         note,
@@ -1031,7 +1065,10 @@ function PaymentForm({
     });
     setSaving(false);
     if (!response.ok) {
-      toast.error("Ödeme kaydedilemedi.");
+      const result = (await response.json().catch(() => null)) as {
+        error?: string;
+      } | null;
+      toast.error(result?.error || "Ödeme kaydedilemedi.");
       return;
     }
     toast.success("Ödeme kaydedildi.");
@@ -1045,20 +1082,46 @@ function PaymentForm({
           <select
             className="admin-input"
             value={kind}
-            onChange={(e) => setKind(e.target.value as typeof kind)}
+            onChange={(e) => {
+              const next = e.target.value as typeof kind;
+              setKind(next);
+              if (next === "Kalan Ödeme") setAmount(moneyInput(job.balance));
+            }}
           >
             {paymentKinds.map((value) => (
               <option key={value}>{value}</option>
             ))}
           </select>
         </label>
-        <Field
-          label="Tutar"
-          type="number"
-          value={amount}
-          onChange={setAmount}
-          required
-        />
+        <label className="field">
+          <span>Tutar</span>
+          <input
+            className="admin-input"
+            type="text"
+            inputMode="decimal"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            onBlur={() => {
+              const parsed = parseMoneyInput(amount);
+              if (Number.isFinite(parsed)) setAmount(moneyInput(parsed));
+            }}
+            placeholder="0,00"
+            required
+          />
+          <small className="text-muted-foreground">
+            Türkçe para biçimi kullanın. Örnek: 79.760,24
+          </small>
+        </label>
+        {Number.isFinite(parseMoneyInput(amount)) && (
+          <div className="form-notice">
+            Bu işlem sonrası kalan:{" "}
+            {money(
+              kind === "İade"
+                ? job.balance + parseMoneyInput(amount)
+                : Math.max(0, job.balance - parseMoneyInput(amount)),
+            )}
+          </div>
+        )}
         <Field
           label="Ödeme Tarihi"
           type="datetime-local"
